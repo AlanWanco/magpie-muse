@@ -14,12 +14,14 @@ before(async () => {
 });
 after(() => mock.server.close());
 
-test("normalizeBaseURL: defaults, /v1 suffix, loopback only", () => {
+test("normalizeBaseURL: defaults, /v1 suffix, allows LAN and remote URLs", () => {
   assert.equal(_internal.normalizeBaseURL(""), "http://127.0.0.1:18610/v1");
   assert.equal(_internal.normalizeBaseURL("127.0.0.1:18610"), "http://127.0.0.1:18610/v1");
   assert.equal(_internal.normalizeBaseURL("http://localhost:9999/v1/"), "http://localhost:9999/v1");
-  assert.throws(() => _internal.normalizeBaseURL("http://203.0.113.9:18610/v1"), /只连接本机/);
-  assert.throws(() => _internal.normalizeBaseURL("https://example.com/v1"), /只连接本机/);
+  assert.equal(_internal.normalizeBaseURL("192.168.10.231:18610"), "http://192.168.10.231:18610/v1");
+  assert.equal(_internal.normalizeBaseURL("http://192.168.10.231:18610/v1/"), "http://192.168.10.231:18610/v1");
+  assert.equal(_internal.normalizeBaseURL("https://example.com/v1"), "https://example.com/v1");
+  assert.throws(() => _internal.normalizeBaseURL("http://[::1"), /地址看不懂/);
 });
 
 test("config hook declares provider and models without tool calling", async () => {
@@ -50,11 +52,7 @@ test("authorize: saves baseURL+key only after probing the service", async () => 
 
   const offline = await method.authorize({ baseURL: "http://127.0.0.1:9/v1", key: "mock-key" });
   assert.equal(offline.type, "failed");
-  assert.match(offline.error, /连不上本机 muse2api/);
-
-  const remote = await method.authorize({ baseURL: "http://203.0.113.9:18610/v1", key: "x" });
-  assert.equal(remote.type, "failed");
-  assert.match(remote.error, /只连接本机/);
+  assert.match(offline.error, /连不上 muse2api/);
 });
 
 test("provider.models maps upstream ids with modalities", async () => {
@@ -67,7 +65,7 @@ test("provider.models maps upstream ids with modalities", async () => {
 
 test("provider.models throws a clear offline error", async () => {
   const dead = { type: "api", key: "k", metadata: { baseURL: "http://127.0.0.1:9/v1" } };
-  await assert.rejects(() => hooks.provider.models({ models: {} }, { auth: dead }), /连不上本机 muse2api/);
+  await assert.rejects(() => hooks.provider.models({ models: {} }, { auth: dead }), /连不上 muse2api/);
 });
 
 test("loader fetch: streaming chat passes through", async () => {
@@ -129,7 +127,7 @@ test("loader fetch: offline upstream gives a clear 502, not a hang", async () =>
   });
   assert.equal(res.status, 502);
   const data = await res.json();
-  assert.match(data.error.message, /连不上本机 muse2api/);
+  assert.match(data.error.message, /连不上 muse2api/);
 });
 
 test("usage reports the local account pool, and offline clearly", async () => {
@@ -138,7 +136,7 @@ test("usage reports the local account pool, and offline clearly", async () => {
   assert.match(ok.windows[0].display, /1 个账号/);
   const dead = { type: "api", key: "k", metadata: { baseURL: "http://127.0.0.1:9/v1" } };
   const off = await hooks.auth.usage(async () => dead);
-  assert.match(off.error, /连不上本机 muse2api/);
+  assert.match(off.error, /连不上 muse2api/);
 });
 
 test("lastUserTurn and parseVideoHints", () => {

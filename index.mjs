@@ -10,7 +10,6 @@
 
 const PROVIDER = "muse2api";
 const DEFAULT_BASE = "http://127.0.0.1:18610/v1";
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]", "host.docker.internal"]);
 
 const IMAGE_MODELS = new Set(["muse-image", "muse-image-2", "muse-image-2.0"]);
 const VIDEO_MODELS = new Set(["muse-video", "muse-video-2", "muse-video-2.0"]);
@@ -73,11 +72,8 @@ function normalizeBaseURL(value) {
   } catch {
     throw new Error(`地址看不懂：${raw}（示例 http://127.0.0.1:18610/v1）`);
   }
-  if (!LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) {
-    throw new Error(
-      "v0.1 只连接本机 muse2api：地址必须是 127.0.0.1 / localhost。" +
-        "muse2api 的 API key 同时是管理密钥，不要把服务暴露到公网或局域网。",
-    );
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`地址只支持 http:// 或 https://：${raw}`);
   }
   let path = url.pathname.replace(/\/+$/, "");
   if (!path.endsWith("/v1")) path += "/v1";
@@ -92,8 +88,8 @@ function credentials(auth) {
 
 function offlineMessage(baseURL) {
   return (
-    `连不上本机 muse2api（${baseURL}）。请先在本机启动 muse2api 并确认它监听 127.0.0.1:18610，` +
-    `再重试；如果端口不同，重新登录本插件并填写实际地址。`
+    `连不上 muse2api（${baseURL}）。请确认 muse2api 服务已启动且地址可达，` +
+    `再重试；如果地址或端口不同，重新登录本插件并填写实际地址。`
   );
 }
 
@@ -408,13 +404,13 @@ export const MagpieMusePlugin = async () => ({
     methods: [
       {
         type: "api",
-        label: "连接本机 muse2api（地址 + API key）",
+        label: "连接 muse2api（地址 + API key）",
         placeholder: "muse2api 的 MUSE2API_KEY",
         prompts: [
           {
             type: "text",
             key: "baseURL",
-            message: "本机 muse2api 地址（留空用默认）",
+            message: "muse2api 地址（留空用默认）",
             placeholder: DEFAULT_BASE,
             validate: (value) => {
               try {
